@@ -1,0 +1,438 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>黄金挖矿游戏</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: Arial, sans-serif;
+            background: linear-gradient(to bottom, #87CEEB, #DEB887);
+            height: 100vh;
+            overflow: hidden;
+        }
+
+        .game-container {
+            width: 100vw;
+            height: 100vh;
+            position: relative;
+            background: linear-gradient(to bottom, #87CEEB 30%, #8B4513 30%);
+        }
+
+        .game-header {
+            position: absolute;
+            top: 10px;
+            left: 10px;
+            color: white;
+            font-size: 20px;
+            z-index: 100;
+            background: rgba(0,0,0,0.5);
+            padding: 10px;
+            border-radius: 5px;
+        }
+
+        .miner {
+            position: absolute;
+            top: 50px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 60px;
+            height: 60px;
+            background: #FF6B35;
+            border-radius: 50%;
+            z-index: 10;
+        }
+
+        .miner::before {
+            content: '⛏️';
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            font-size: 30px;
+        }
+
+        .hook {
+            position: absolute;
+            top: 110px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 3px;
+            background: #666;
+            z-index: 5;
+            transform-origin: top center;
+        }
+
+        .hook-end {
+            position: absolute;
+            bottom: -10px;
+            left: -5px;
+            width: 13px;
+            height: 13px;
+            background: #444;
+            border-radius: 50%;
+        }
+
+        .gold {
+            position: absolute;
+            width: 30px;
+            height: 30px;
+            background: #FFD700;
+            border-radius: 3px;
+            cursor: pointer;
+        }
+
+        .gold::before {
+            content: '💰';
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            font-size: 20px;
+        }
+
+        .rock {
+            position: absolute;
+            width: 25px;
+            height: 25px;
+            background: #696969;
+            border-radius: 50%;
+        }
+
+        .rock::before {
+            content: '🪨';
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            font-size: 15px;
+        }
+
+        .diamond {
+            position: absolute;
+            width: 20px;
+            height: 20px;
+            background: #B9F2FF;
+            transform: rotate(45deg);
+        }
+
+        .diamond::before {
+            content: '💎';
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%) rotate(-45deg);
+            font-size: 15px;
+        }
+
+        .start-button {
+            position: absolute;
+            bottom: 50px;
+            left: 50%;
+            transform: translateX(-50%);
+            padding: 15px 30px;
+            font-size: 18px;
+            background: #4CAF50;
+            color: white;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            z-index: 100;
+        }
+
+        .start-button:hover {
+            background: #45a049;
+        }
+
+        .start-button:disabled {
+            background: #cccccc;
+            cursor: not-allowed;
+        }
+
+        .timer {
+            position: absolute;
+            top: 10px;
+            right: 10px;
+            color: white;
+            font-size: 24px;
+            background: rgba(0,0,0,0.5);
+            padding: 10px;
+            border-radius: 5px;
+            z-index: 100;
+        }
+
+        .game-over {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: white;
+            padding: 30px;
+            border-radius: 10px;
+            text-align: center;
+            z-index: 200;
+            display: none;
+        }
+
+        .underground {
+            position: absolute;
+            top: 30%;
+            left: 0;
+            width: 100%;
+            height: 70%;
+            background: linear-gradient(to bottom, #8B4513, #654321);
+            overflow: hidden;
+        }
+    </style>
+</head>
+<body>
+    <div class="game-container">
+        <div class="game-header">
+            <div>得分: <span id="score">0</span></div>
+            <div>目标: <span id="target">500</span></div>
+        </div>
+
+        <div class="timer">
+            时间: <span id="time">60</span>s
+        </div>
+
+        <div class="miner" id="miner"></div>
+        <div class="hook" id="hook">
+            <div class="hook-end" id="hookEnd"></div>
+        </div>
+
+        <div class="underground" id="underground"></div>
+
+        <button class="start-button" id="startButton">开始游戏</button>
+
+        <div class="game-over" id="gameOver">
+            <h2 id="gameOverTitle">游戏结束</h2>
+            <p id="finalScore">最终得分: 0</p>
+            <button onclick="restartGame()">重新开始</button>
+        </div>
+    </div>
+
+    <script>
+        class GoldMiningGame {
+            constructor() {
+                this.score = 0;
+                this.target = 500;
+                this.timeLeft = 60;
+                this.gameRunning = false;
+                this.hookExtended = false;
+                this.hookAngle = 0;
+                this.hookDirection = 1;
+                this.hookLength = 50;
+                this.maxHookLength = 400;
+                this.hookSpeed = 2;
+                this.swingSpeed = 1.5;
+                this.items = [];
+
+                this.initElements();
+                this.initGame();
+            }
+
+            initElements() {
+                this.scoreElement = document.getElementById('score');
+                this.targetElement = document.getElementById('target');
+                this.timeElement = document.getElementById('time');
+                this.startButton = document.getElementById('startButton');
+                this.gameOverElement = document.getElementById('gameOver');
+                this.finalScoreElement = document.getElementById('finalScore');
+                this.gameOverTitleElement = document.getElementById('gameOverTitle');
+                this.hookElement = document.getElementById('hook');
+                this.hookEndElement = document.getElementById('hookEnd');
+                this.minerElement = document.getElementById('miner');
+                this.undergroundElement = document.getElementById('underground');
+            }
+
+            initGame() {
+                this.generateItems();
+                this.startButton.addEventListener('click', () => this.startGame());
+                document.addEventListener('click', (e) => {
+                    if (this.gameRunning && !this.hookExtended && e.target !== this.startButton) {
+                        this.extendHook();
+                    }
+                });
+            }
+
+            generateItems() {
+                this.items = [];
+                const underground = this.undergroundElement;
+
+                // 生成黄金
+                for (let i = 0; i < 8; i++) {
+                    const gold = document.createElement('div');
+                    gold.className = 'gold';
+                    gold.style.left = Math.random() * (window.innerWidth - 30) + 'px';
+                    gold.style.top = Math.random() * 300 + 50 + 'px';
+                    gold.dataset.type = 'gold';
+                    gold.dataset.value = '100';
+                    gold.dataset.weight = '1';
+                    underground.appendChild(gold);
+                    this.items.push(gold);
+                }
+
+                // 生成钻石
+                for (let i = 0; i < 3; i++) {
+                    const diamond = document.createElement('div');
+                    diamond.className = 'diamond';
+                    diamond.style.left = Math.random() * (window.innerWidth - 20) + 'px';
+                    diamond.style.top = Math.random() * 200 + 150 + 'px';
+                    diamond.dataset.type = 'diamond';
+                    diamond.dataset.value = '300';
+                    diamond.dataset.weight = '0.5';
+                    underground.appendChild(diamond);
+                    this.items.push(diamond);
+                }
+
+                // 生成石头
+                for (let i = 0; i < 6; i++) {
+                    const rock = document.createElement('div');
+                    rock.className = 'rock';
+                    rock.style.left = Math.random() * (window.innerWidth - 25) + 'px';
+                    rock.style.top = Math.random() * 250 + 100 + 'px';
+                    rock.dataset.type = 'rock';
+                    rock.dataset.value = '10';
+                    rock.dataset.weight = '3';
+                    underground.appendChild(rock);
+                    this.items.push(rock);
+                }
+            }
+
+            startGame() {
+                this.gameRunning = true;
+                this.startButton.disabled = true;
+                this.startButton.textContent = '游戏进行中...';
+
+                this.gameLoop();
+                this.startTimer();
+            }
+
+            gameLoop() {
+                if (!this.gameRunning) return;
+
+                if (!this.hookExtended) {
+                    // 摆动钩子
+                    this.hookAngle += this.swingSpeed * this.hookDirection;
+                    if (this.hookAngle > 45 || this.hookAngle < -45) {
+                        this.hookDirection *= -1;
+                    }
+                    this.hookElement.style.transform = `translateX(-50%) rotate(${this.hookAngle}deg)`;
+                } else {
+                    // 延伸钩子
+                    this.hookLength += this.hookSpeed;
+                    this.hookElement.style.height = this.hookLength + 'px';
+
+                    // 检查碰撞
+                    this.checkCollision();
+
+                    // 检查是否到达最大长度
+                    if (this.hookLength >= this.maxHookLength) {
+                        this.retractHook();
+                    }
+                }
+
+                requestAnimationFrame(() => this.gameLoop());
+            }
+
+            extendHook() {
+                this.hookExtended = true;
+            }
+
+            retractHook() {
+                const retractInterval = setInterval(() => {
+                    this.hookLength -= this.hookSpeed * 2;
+                    this.hookElement.style.height = this.hookLength + 'px';
+
+                    if (this.hookLength <= 50) {
+                        this.hookLength = 50;
+                        this.hookExtended = false;
+                        clearInterval(retractInterval);
+                    }
+                }, 16);
+            }
+
+            checkCollision() {
+                const hookRect = this.hookEndElement.getBoundingClientRect();
+
+                this.items.forEach((item, index) => {
+                    if (item.style.display === 'none') return;
+
+                    const itemRect = item.getBoundingClientRect();
+
+                    if (hookRect.left < itemRect.right &&
+                        hookRect.right > itemRect.left &&
+                        hookRect.top < itemRect.bottom &&
+                        hookRect.bottom > itemRect.top) {
+
+                        // 碰撞检测成功
+                        this.collectItem(item);
+                    }
+                });
+            }
+
+            collectItem(item) {
+                const value = parseInt(item.dataset.value);
+                const weight = parseFloat(item.dataset.weight);
+
+                this.score += value;
+                this.scoreElement.textContent = this.score;
+
+                // 根据重量调整收回速度
+                this.hookSpeed = Math.max(0.5, 2 / weight);
+
+                item.style.display = 'none';
+                this.retractHook();
+
+                // 重置钩子速度
+                setTimeout(() => {
+                    this.hookSpeed = 2;
+                }, 1000);
+            }
+
+            startTimer() {
+                const timer = setInterval(() => {
+                    this.timeLeft--;
+                    this.timeElement.textContent = this.timeLeft;
+
+                    if (this.timeLeft <= 0) {
+                        clearInterval(timer);
+                        this.endGame();
+                    }
+                }, 1000);
+            }
+
+            endGame() {
+                this.gameRunning = false;
+                this.finalScoreElement.textContent = `最终得分: ${this.score}`;
+
+                if (this.score >= this.target) {
+                    this.gameOverTitleElement.textContent = '恭喜通关！';
+                    this.gameOverTitleElement.style.color = 'green';
+                } else {
+                    this.gameOverTitleElement.textContent = '游戏结束';
+                    this.gameOverTitleElement.style.color = 'red';
+                }
+
+                this.gameOverElement.style.display = 'block';
+            }
+        }
+
+        function restartGame() {
+            location.reload();
+        }
+
+        // 初始化游戏
+        window.onload = () => {
+            new GoldMiningGame();
+        };
+    </script>
+</body>
+</html>
